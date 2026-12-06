@@ -1,0 +1,4 @@
+assets_raw/
+shots/
+*.py
+__pycache__/
