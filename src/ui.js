@@ -118,6 +118,23 @@ window.RS = window.RS || {};
     for (const t of [...box.children]) { clearTimeout(t._t); t.remove(); }
     toastEls.clear();
   }
+  /* 오늘의 유적 날짜별 기록 */
+  function dailyKeyOf(offset) {
+    const n = new Date();
+    return G.todayKey(new Date(n.getFullYear(), n.getMonth(), n.getDate() - offset));
+  }
+  function dailyRec(key) { return prog().daily[key] || { best: 0, clears: 0, tries: 0 }; }
+  function dailyHistory(days) {
+    const out = [];
+    for (let i = 0; i < days; i++) {
+      const key = dailyKeyOf(i);
+      const rec = dailyRec(key);
+      const md = key.slice(5).replace("-", "/");
+      out.push({ key, label: md + (i === 0 ? " (오늘)" : ""), best: rec.best || 0, clears: rec.clears || 0, tries: rec.tries || 0 });
+    }
+    return out;
+  }
+
   function fmtTime(sec) {
     sec = Math.max(0, Math.round(sec));
     return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
@@ -134,7 +151,8 @@ window.RS = window.RS || {};
     $("endlessMeta").textContent = "최고 " + (pr.endless.best || 0) + "층";
     const dk = G.todayKey();
     const dm = G.dailyMods(dk);
-    $("dailyMeta").textContent = dm.map(m => m.name).join(" · ");
+    const todayRec = dailyRec(dk);
+    $("dailyMeta").textContent = dm.map(m => m.name).join(" · ") + (todayRec.best ? " · 최고 " + todayRec.best.toLocaleString() : "");
     $("codexCount").textContent = codexCount() + "/33";
     $("achCount").textContent = achCount() + "/24";
     $("soundLabel").textContent = A.isMuted() ? "소리 끔" : "소리 켬";
@@ -232,20 +250,37 @@ window.RS = window.RS || {};
       title = "오늘의 유적";
       sub = st.name + " — 오늘만 열리는 변형 유적";
       art = ASSETS[st.back] || "";
-      extra = '<div class="stat-grid">' + r.mods.map(id => {
+      const h = dailyHistory(7), td = h[0];
+      extra = '<div class="mod-list">' + r.mods.map(id => {
         const m = D.MODS.find(x => x.id === id);
-        return '<div class="stat"><span>' + m.name + '</span><b>' + m.desc + '</b></div>';
-      }).join("") + '</div><p class="tip-line">보스 전투력 ' + r.boss.power + ' · 시작 HP ' + r.player.hp + '</p>';
+        return '<div class="mod-row"><b>' + m.name + '</b><span>' + m.desc + '</span></div>';
+      }).join("") + '</div>' +
+        '<div class="day-card">' +
+          '<div class="dc-head">오늘 기록 <em>' + td.key + '</em></div>' +
+          '<div class="dc-row"><span>최고 점수</span><b>' + (td.best ? td.best.toLocaleString() + '점' : '기록 없음') + '</b></div>' +
+          '<div class="dc-row"><span>클리어</span><b>' + td.clears + '회</b><span>도전</span><b>' + td.tries + '회</b></div>' +
+        '</div>' +
+        '<div class="day-list">' + h.slice(1).map(x =>
+          '<div class="day-row"><span>' + x.label + '</span><b>' + (x.best ? x.best.toLocaleString() + '점' : '—') + '</b><em>' + (x.clears ? x.clears + '회' : '') + '</em></div>'
+        ).join("") + '</div>' +
+        '<p class="tip-line">보스 전투력 ' + r.boss.power + ' · 시작 HP ' + r.player.hp + ' · 날짜마다 보드와 조건이 바뀝니다</p>';
     } else {
       kicker = "무한 유적 · " + (r.floor + 1) + "층";
       title = "무한 유적 " + (r.floor + 1) + "층";
       sub = "발을 내디딜수록 유적은 더 깊고 사나워집니다";
       art = ASSETS[st.back] || "";
+      const counts = {};
+      for (const id of (r.blessings || [])) counts[id] = (counts[id] || 0) + 1;
+      const blessLine = Object.keys(counts).map(id => {
+        const b = D.BLESSINGS.find(x => x.id === id);
+        return b.name + ' ×' + counts[id];
+      }).join(' · ');
       extra = '<div class="stat-grid">' +
         '<div class="stat"><span>레벨</span><b>Lv ' + r.player.level + '</b></div>' +
         '<div class="stat"><span>HP</span><b>' + r.player.hp + ' / ' + r.player.maxHp + '</b></div>' +
         '<div class="stat"><span>보스 전투력</span><b>' + r.boss.power + '</b></div>' +
-        '<div class="stat"><span>최고 기록</span><b>' + (prog().endless.best || 0) + '층</b></div></div>';
+        '<div class="stat"><span>최고 기록</span><b>' + (prog().endless.best || 0) + '층</b></div></div>' +
+        (blessLine ? '<p class="tip-line">지금까지의 축복 — ' + blessLine + '</p>' : '');
     }
     openModal(
       '<div class="mc-kicker">' + kicker + '</div>' +
@@ -466,8 +501,8 @@ window.RS = window.RS || {};
       openMemoPad(c.x, c.y);
       return;
     }
-    if (cellNow && !cellNow.opened && cellNow.mark) {
-      toast("메모한 칸 — 길게 눌러 고치기", null, "marked");
+    if (cellNow && !cellNow.opened && cellNow.mark === 10) {
+      toast("✕ 표시한 칸 — 길게 눌러 고치기", null, "marked");
       R.nowPress(c.x, c.y);
       return;
     }
@@ -613,6 +648,11 @@ window.RS = window.RS || {};
   /* ---------------- 결과/기록 ---------------- */
   function elapsedOf(r) { return (r.elapsed || 0) + (Date.now() - (r.startTs || Date.now())) / 1000; }
   function commitRun(r, result) {
+    if (r.mode === "daily") {
+      const d = prog().daily[r.dateKey] || { best: 0, clears: 0, tries: 0 };
+      d.tries = (d.tries || 0) + 1;
+      prog().daily[r.dateKey] = d;
+    }
     const m = prog().metrics;
     m.kills += r.kills || 0;
     m.bossKills += r.bossKills || 0;
@@ -671,9 +711,10 @@ window.RS = window.RS || {};
 
   function showClear() {
     const r = run;
-    const prevBest = prog().best[r.stageId] || 0;
+    const prevBest = r.mode === "daily" ? (dailyRec(r.dateKey).best || 0) : (prog().best[r.stageId] || 0);
     commitRun(r, "clear");
     recordClear(r);
+    const nowBest = r.mode === "daily" ? dailyRec(r.dateKey) : { best: prog().best[r.stageId] || 0, clears: 0 };
     SAVE.run = null; persist();
     let nextLabel = "", nextStage = null;
     if (r.mode === "campaign" && r.stageIndex < 4) {
@@ -688,6 +729,7 @@ window.RS = window.RS || {};
       '<div class="mc-art" style="background-image:url(' + (ASSETS[st_back(r)]) + ')"></div>' +
       statGrid(r) +
       '<div class="score-line"><em>유적 점수</em><b>' + r.score.toLocaleString() + '</b>' + (r.score > (prevBest || 0) ? '<span class="best-flag">최고 기록</span>' : '') + '</div>' +
+      (r.mode === "daily" ? '<p class="tip-line">오늘 최고 ' + (nowBest.best || 0).toLocaleString() + '점 · 클리어 ' + (nowBest.clears || 0) + '회</p>' : '') +
       '<div class="mc-buttons">' +
         (nextStage != null ? '<button class="btn primary" id="btnNext">' + nextLabel + '</button>' : '') +
         (r.mode === "campaign" && nextStage == null ? '<button class="btn primary" id="btnAll">모험 완료 — 유적 선택</button>' : '') +
@@ -748,6 +790,10 @@ window.RS = window.RS || {};
     const pool = D.BLESSINGS.slice();
     const picks = [];
     while (picks.length < 3 && pool.length) picks.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+    /* 5층마다는 석상의 심장을 반드시 한 자리 넣는다 */
+    if (floorDone % 5 === 0 && picks.length && !picks.some(b => b.id === "maxhp")) {
+      picks[picks.length - 1] = D.BLESSINGS.find(b => b.id === "maxhp");
+    }
     openModal(
       '<div class="mc-kicker">무한 유적 · ' + floorDone + '층</div>' +
       '<h3 class="mc-title win">' + floorDone + '층 돌파!</h3>' +
@@ -756,7 +802,7 @@ window.RS = window.RS || {};
       '<div class="bless-list">' + picks.map((b, i) =>
         '<button class="bless" data-i="' + i + '"><img src="' + (ASSETS[b.icon] || "") + '"><div><b>' + b.name + '</b><span>' + b.desc + '</span></div></button>'
       ).join("") + '</div>' +
-      '<p class="tip-line">영구 축복은 다음 층에도 이어집니다. 층마다 새 보드에서 시작합니다.</p>'
+      '<p class="tip-line">영구 축복은 다음 층에도 이어집니다. 층마다 새 보드에서 시작합니다.<br>5층마다는 석상의 심장(최대 HP +2)이 반드시 나옵니다.</p>'
     );
     $("modalCard").querySelectorAll(".bless").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -829,6 +875,7 @@ window.RS = window.RS || {};
       '<div class="rule"><span class="rn">4</span><p><b>메모</b>는 길게 누르기(또는 메모 모드에서 탭)로 팔레트를 열고 <b>✕</b>나 <b>1~9</b>를 찍습니다. 숫자를 메모해 두면 <b>숫자 칸을 탭할 때 그 합까지 더해</b> 남은 위협이 0이면 주변이 한 번에 열립니다.</p></div>' +
       '<div class="rule"><span class="rn">5</span><p><b>보스를 처치한 뒤 승천의 문을 밟으면</b> 유적 클리어. 보스는 HP가 전투력 이상일 때 안전합니다.</p></div>' +
       '<div class="rule"><span class="rn">6</span><p>안개 주술사는 숫자를 <b>?</b>로 가리고, 룬 지뢰는 숫자에 잡히지 않습니다. 해제 수호자를 찾으세요.</p></div>' +
+      '<p class="legend-line">보라 안개 = 안개 주술사 근처 · 두 눈 = 쌍둥이 석상 · 물음표 상자 = 미믹</p>' +
       '<div class="mc-buttons" style="margin-top:10px"><button class="btn primary" id="btnHelpClose">알겠습니다</button></div>'
     );
     $("btnHelpClose").addEventListener("click", () => { closeModal(); if (fromPause) showPause(); });
@@ -882,7 +929,8 @@ window.RS = window.RS || {};
     if (!un) { toast("아직 만나지 못한 몬스터입니다"); return; }
     openModal(
       '<div class="codex-detail"><img src="' + (ASSETS[m.spr] || "") + '"><div><h4>' + m.name + '</h4>' +
-      '<p>' + m.desc + '</p><div class="cd-meta">전투력 ' + m.p + ' · 획득 XP ' + m.p + ' · ' + m.tag + '</div></div></div>' +
+      '<p>' + m.desc + '</p><div class="cd-meta">전투력 ' + m.p + ' · 획득 XP ' + m.p + ' · ' + m.tag + '</div>' +
+      (m.hint ? '<div class="cd-hint"><b>관찰 힌트</b><span>' + m.hint + '</span></div>' : '') + '</div></div>' +
       '<div class="mc-buttons" style="margin-top:14px"><button class="btn" id="btnBackCodex">도감으로</button></div>'
     );
     $("btnBackCodex").addEventListener("click", () => showCodex("monsters"));
@@ -893,7 +941,8 @@ window.RS = window.RS || {};
     openModal(
       '<div class="mc-kicker">기믹</div><h3 class="mc-title" style="font-size:20px">' + g.name + '</h3>' +
       '<p class="mc-sub" style="margin-top:6px">' + g.desc + '</p>' +
-      '<div class="mc-buttons"><button class="btn" id="btnBackCodex">도감으로</button></div>'
+      (g.hint ? '<div class="cd-hint"><b>관찰 힌트</b><span>' + g.hint + '</span></div>' : '') +
+      '<div class="mc-buttons" style="margin-top:12px"><button class="btn" id="btnBackCodex">도감으로</button></div>'
     );
     $("btnBackCodex").addEventListener("click", () => showCodex("gimmicks"));
   }

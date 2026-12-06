@@ -48,6 +48,8 @@ window.RS = window.RS || {};
   }
 
   G.stageDef = function (idx) { return D.STAGES[idx]; };
+  /* 무한 유적 보스 전투력 — 층당 1.9 (11 → 20층 49 → 30층 68). 20층 부근이 벽이고 잘 푸는 판은 30~40층까지 */
+  G.endlessBossPower = function (floor) { return Math.round(11 + floor * 1.9); };
   G.dailyMods = function (key) {
     const h = G.hashStr("daily" + key);
     const rng = G.rng(h);
@@ -150,8 +152,8 @@ window.RS = window.RS || {};
     function place(kind, extra) { const p = take(); if (p) put(p[0], p[1], Object.assign({ kind }, extra || {})); return p; }
 
     /* 보스 */
-    const bossBonus = (has("boss") ? 1 : 0) + (mode === "endless" ? floor * 2 : 0);
-    const bossPower = (mode === "endless" ? 11 : BOSS[def.boss].p) + bossBonus;
+    const bossBonus = (has("boss") ? 1 : 0);
+    const bossPower = (mode === "endless" ? G.endlessBossPower(floor) : BOSS[def.boss].p) + bossBonus;
     put(bossX, bossY, { kind: "boss", monId: def.boss, power: bossPower, exposed: true });
     run.boss = { x: bossX, y: bossY, power: bossPower, defeated: false };
 
@@ -316,8 +318,7 @@ window.RS = window.RS || {};
       const n = info.unknown[0];
       n.known = info.rem;
       n.mark = Math.min(9, info.rem);
-      n.flagged = 1;
-      run.flags = (run.flags || 0) + 1;
+      n.flagged = 0;
       events.push({ type: "threat", x: n.x, y: n.y, power: info.rem });
       return { ok: true, events };
     }
@@ -331,7 +332,7 @@ window.RS = window.RS || {};
     const c = cell(run, x, y);
     const events = [];
     const unlocked = !c.opened;
-    if (unlocked && c.flagged && !chained) return { ok: false, events: [] };
+    if (unlocked && (c.mark || 0) === 10 && !chained) return { ok: false, events: [] };
 
     if (c.opened) {
       if (c.kind === "portal") { return G.clearStage(run); }
@@ -478,8 +479,8 @@ window.RS = window.RS || {};
     const prev = c.mark || 0;
     const next = (mark === 0 || (mark >= 1 && mark <= 10)) ? mark : 0;
     c.mark = next;
-    c.flagged = next ? 1 : 0;
-    if (!prev && next) run.flags = (run.flags || 0) + 1;
+    c.flagged = next === 10 ? 1 : 0;
+    if (next === 10 && prev !== 10) run.flags = (run.flags || 0) + 1;
     if (next === 0) c.known = 0;
     return { ok: true, mark: next, prev };
   };

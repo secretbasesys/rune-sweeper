@@ -346,6 +346,25 @@ body {
 .mc-buttons { display: flex; flex-direction: column; gap: 7px; }
 .mc-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 .tip-line { font-size: 11px; color: var(--ink3); text-align: center; margin: 9px 0 3px; }
+/* 오늘의 유적 모디파이어 */
+.mod-list { display: flex; flex-direction: column; gap: 5px; margin: 10px 0 2px; }
+.mod-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 6px 10px; background: rgba(255,255,255,.58); border: 1.5px solid #e2c799; border-radius: 9px; }
+.mod-row b { font-size: 12px; color: var(--ink); }
+.mod-row span { font-size: 11px; color: var(--ink2); }
+
+/* 오늘의 유적 기록 */
+.day-card { background: rgba(255,255,255,.55); border: 1.5px solid #e2c799; border-radius: 10px; padding: 7px 10px; margin: 8px 0 6px; }
+.day-card .dc-head { font-size: 10px; color: var(--ink3); display: flex; justify-content: space-between; margin-bottom: 4px; }
+.day-card .dc-head em { font-style: normal; color: #a06a20; }
+.day-card .dc-row { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ink3); }
+.day-card .dc-row b { font-size: 13px; color: var(--ink); font-variant-numeric: tabular-nums; margin-right: 4px; }
+.day-list { display: flex; flex-direction: column; gap: 2px; margin: 0 0 4px; }
+.day-row { display: flex; align-items: center; font-size: 10px; color: var(--ink3); padding: 2px 4px; border-radius: 5px; }
+.day-row span { width: 76px; }
+.day-row b { flex: 1; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink2); font-size: 11px; }
+.day-row em { font-style: normal; width: 34px; text-align: right; color: #8a6a3a; }
+.day-row:first-child { background: rgba(255, 233, 168, .5); }
+
 .best-flag { display: inline-block; margin-left: 6px; font-size: 10px; background: #fff0b8; border: 1.5px solid #d8a02a; color: #7a4a00; border-radius: 10px; padding: 1px 6px; }
 
 /* ---------------- 보스 컷인 ---------------- */
@@ -390,6 +409,10 @@ body {
 .codex-detail h4 { margin: 2px 0 4px; font-size: 18px; }
 .codex-detail p { margin: 0; font-size: 12px; color: var(--ink2); line-height: 1.45; }
 .codex-detail .cd-meta { margin-top: 6px; font-size: 11px; color: #a06a20; }
+.cd-hint { margin-top: 8px; padding: 7px 9px; background: rgba(255, 246, 214, .8); border: 1.5px solid #e0c169; border-left: 4px solid #d8a02a; border-radius: 8px; }
+.cd-hint b { display: block; font-size: 10px; letter-spacing: .5px; color: #8a5a00; margin-bottom: 2px; }
+.cd-hint span { font-size: 11px; color: var(--ink2); line-height: 1.45; }
+.legend-line { font-size: 10px; color: var(--ink3); text-align: center; margin: 8px 0 2px; line-height: 1.5; }
 .ach-list { display: flex; flex-direction: column; gap: 6px; }
 .ach-item { display: flex; align-items: center; gap: 9px; padding: 7px 9px; background: rgba(255,255,255,.5); border: 1.5px solid #e0c495; border-radius: 9px; }
 .ach-item.got { background: #f2fff6; border-color: #7ac9a4; }
@@ -446,6 +469,19 @@ body {
   .stage-list { flex-direction: row; overflow-x: auto; }
   .stage-card { min-width: 300px; }
 }
+/* 좁고 낮은 화면: 결과 카드가 스크롤 없이 들어오게 압축 */
+@media (max-height: 700px) {
+  .mc-art { height: 64px; margin-bottom: 8px; }
+  .mc-title { font-size: 21px; }
+  .stat { padding: 4px 7px; font-size: 11px; }
+  .stat-grid { gap: 5px; margin: 7px 0 8px; }
+  .score-line { margin: 4px 0 8px; }
+  .score-line b { font-size: 24px; }
+  .mc-buttons { gap: 5px; }
+  .mc-row { gap: 5px; }
+  .btn { min-height: 44px; }
+  .btn.primary { min-height: 48px; font-size: 16px; }
+}
 @media (max-width: 360px) {
   .brand-kr { font-size: 38px; }
   .brand-en { letter-spacing: 5px; }
@@ -454,7 +490,9 @@ body {
   .hp-bar { width: 44px; }
   .hp-block b { font-size: 15px; }
   .tool { min-width: 58px; }
-  .stat-grid { grid-template-columns: 1fr; }
+  .stat-grid { grid-template-columns: 1fr 1fr; }
+  .stat { font-size: 10px; padding: 4px 6px; }
+  .stat span { flex: 0 0 auto; }
 }
 @media (min-width: 760px) {
   .stage-list { display: grid; grid-template-columns: 1fr 1fr; align-content: start; }

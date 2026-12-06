@@ -9,6 +9,7 @@ window.RS = window.RS || {};
   const T = 32;
   let cv = null, ctx = null, run = null, S = 2, cssW = 0, cssH = 0;
   let parts = [], rings = [], floats = [], beams = [], orbs = [], flashes = [];
+  let links = [], converts = [];
   let last = 0, raf = null, running = false, press = null, shakes = 0, shakeT = 0;
 
   const NUM_COLORS = ["#5c3a1e", "#1f55b8", "#1f7a3a", "#c03020", "#6a2f9e", "#a85412", "#177a7a", "#a02a5e", "#3a3a3a", "#7a4a00", "#7a4a00"];
@@ -21,6 +22,7 @@ window.RS = window.RS || {};
 
   R.setRun = function (r) {
     run = r; parts = []; rings = []; floats = []; beams = []; orbs = []; flashes = []; shakes = 0;
+    links = []; converts = [];
     R.resize();
   };
 
@@ -130,12 +132,20 @@ window.RS = window.RS || {};
         }
         case "guardian": {
           addRing(cx, cy, 10, 78, "#66e6d6");
-          for (const c of (ev.cleared || [])) addRing((c.x + 0.5) * T, (c.y + 0.5) * T, 3, 26, "#ffe066");
+          for (const c of (ev.cleared || [])) {
+            const px = (c.x + 0.5) * T, py = (c.y + 0.5) * T;
+            addRing(px, py, 15, 5, "#b27ae0");
+            converts.push({ x: px, y: py, life: 0, max: 0.95 });
+            for (let i = 0; i < 4; i++) addOrb(px, py, px + (Math.random() * 26 - 13), py - 34, "#ffe066", 280 + i * 55);
+            addFloat(px, py - 6, "+2", "#a06a20", 0.95);
+          }
           break;
         }
         case "twin": {
           addSlash(ev.x, ev.y); addSlash(ev.x2, ev.y2);
           addFloat(cx, cy - 10, "-" + ev.power, "#c8301c", 1.1);
+          links.push({ x1: cx, y1: cy, x2: (ev.x2 + 0.5) * T, y2: (ev.y2 + 0.5) * T, life: 0, max: 0.6 });
+          addRing((ev.x2 + 0.5) * T, (ev.y2 + 0.5) * T, 4, 22, "#e0644a");
           shakes = Math.max(shakes, 2.4);
           break;
         }
@@ -212,6 +222,10 @@ window.RS = window.RS || {};
     orbs = orbs.filter(o => o.life < o.max);
     for (const f of flashes) f.t += dt;
     flashes = flashes.filter(f => f.t < f.life);
+    for (const l of links) l.life += dt;
+    links = links.filter(l => l.life < l.max);
+    for (const c of converts) c.life += dt;
+    converts = converts.filter(c => c.life < c.max);
     if (shakes > 0) shakes = Math.max(0, shakes - dt * 16);
     if (press && performance.now() - press.t > 260) press = null;
   }
@@ -289,6 +303,32 @@ window.RS = window.RS || {};
       }
     }
     ctx.globalAlpha = 1;
+    for (const l of links) {
+      const k = l.life / l.max;
+      ctx.globalAlpha = Math.max(0, 1 - k);
+      ctx.strokeStyle = "#e0644a"; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke();
+      ctx.setLineDash([]);
+      for (const [px, py] of [[l.x1, l.y1], [l.x2, l.y2]]) {
+        ctx.fillStyle = "#fff4e0"; ctx.fillRect(px - 8, py - 8, 16, 16);
+        ctx.fillStyle = "#c8301c"; ctx.fillRect(px - 5, py - 3, 3, 3); ctx.fillRect(px + 2, py - 3, 3, 3);
+      }
+    }
+    ctx.globalAlpha = 1;
+    for (const c of converts) {
+      const k = c.life / c.max;
+      const s = Math.max(3, 22 * (1 - k));
+      ctx.globalAlpha = Math.max(0, 0.9 * (1 - k * 0.55));
+      const r = Math.round(150 + 105 * k), g2 = Math.round(110 + 110 * k), b2 = Math.round(220 - 150 * k);
+      ctx.fillStyle = "rgb(" + r + "," + g2 + "," + b2 + ")";
+      ctx.fillRect(c.x - s / 2, c.y - s / 2, s, s);
+      if (k > 0.35) {
+        ctx.globalAlpha = (k - 0.35) * 1.2;
+        ctx.strokeStyle = "#ffe066"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(c.x, c.y, 6 + 16 * (k - 0.35) / 0.65, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
     for (const f of flashes) {
       const k = f.t / f.life;
       ctx.globalAlpha = (1 - k) * (f.tile ? 0.85 : 1);
@@ -348,6 +388,19 @@ window.RS = window.RS || {};
     } else {
       drawOpen(c, pal);
     }
+    /* 안개 주술사의 가림 범위 — 보라 안개가 천천히 떠다닌다 */
+    if (G.fogged(run, c.x, c.y)) {
+      const tt = performance.now() / 620 + (c.x * 0.7 + c.y * 1.3);
+      ctx.fillStyle = "rgba(124,108,200,.34)";
+      ctx.fillRect(0, 0, T, T);
+      for (let i = 0; i < 2; i++) {
+        const ox = ((tt * 14 + i * 19) % (T + 10)) - 5;
+        ctx.fillStyle = "rgba(208,200,248,.30)";
+        ctx.fillRect(Math.round(ox), 6 + i * 15, 11, 3);
+      }
+      ctx.strokeStyle = "rgba(108,96,178,.55)"; ctx.lineWidth = 1;
+      ctx.strokeRect(1, 1, T - 2, T - 2);
+    }
     ctx.restore();
     ctx.globalAlpha = 1;
   }
@@ -390,7 +443,7 @@ window.RS = window.RS || {};
     if (num > 0) {
       const fog = G.fogged(run, c.x, c.y);
       const txt = fog ? "?" : String(num);
-      const col = fog ? "#6f9db8" : (NUM_COLORS[Math.min(10, num)] || "#7a4a00");
+      const col = fog ? "#6c56a8" : (NUM_COLORS[Math.min(10, num)] || "#7a4a00");
       const sc = txt.length > 1 ? 1.7 : 2;
       const w = SP.digitWidth(txt, sc);
       SP.drawDigits(ctx, txt, Math.round((T - w) / 2), Math.round(T / 2 - 7 * sc / 2), sc, col, null, fog ? "#eaf6ff" : "rgba(255,248,234,.9)");
@@ -411,7 +464,18 @@ window.RS = window.RS || {};
   }
 
   function drawExposed(c, pal) {
-    if (G.isThreat(c) && c.monId) drawPic(sprKey(c), 0, 0, T, T, 0.95);
+    if (c.kind === "mimic") {
+      drawPic("it_chest", 0, 0, T, T, 0.95);
+      ctx.fillStyle = "#fff8e8"; ctx.fillRect(T - 13, 1, 12, 12);
+      SP.drawDigits(ctx, "?", T - 10, 3, 1, "#c03020", null);
+    } else if (c.kind === "twin") {
+      drawPic("mon_twin", 0, 0, T, T, 0.95);
+      ctx.strokeStyle = "rgba(200,60,40,.75)"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(6, 6); ctx.lineTo(T - 6, T - 6); ctx.stroke();
+      ctx.fillStyle = "#c03020";
+      ctx.fillRect(4, 4, 3, 3); ctx.fillRect(T - 7, T - 7, 3, 3);
+    }
+    else if (G.isThreat(c) && c.monId) drawPic(sprKey(c), 0, 0, T, T, 0.95);
     else if (c.kind === "boss") drawPic("mon_boss", 0, 0, T, T, 0.95);
     else if (ITEM_SPR[c.kind]) drawPic(ITEM_SPR[c.kind], 0, 0, T, T, 0.95);
     else {
