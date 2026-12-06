@@ -555,7 +555,7 @@ window.RS = window.RS || {};
       /* v1.0 저장은 flagged(1~3)만 있었다 → 위험 표시로 옮긴다 */
       for (const c of run.cells) {
         if (c.mark == null) c.mark = c.flagged ? 10 : 0;
-        c.flagged = c.mark ? 1 : 0;
+        c.flagged = c.mark === 10 ? 1 : 0;
       }
       return run;
     } catch (e) { return null; }
