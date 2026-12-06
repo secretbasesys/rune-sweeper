@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f3e3bd">
+<meta name="game-version" content="1.1.0">
 <title>룬 스위퍼 · RUNE SWEEPER</title>
 <meta name="description" content="밝은 16비트 픽셀 고대 유적 탐사 퍼즐 RPG — 숫자를 읽고 몬스터를 넘어뜨리며 레벨업하고, 보스를 처치해 승천의 문을 밟으세요. 5개 유적 · 오늘의 유적 · 무한 유적 · 도감 · 업적.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23e9c98c'/%3E%3Crect x='5' y='5' width='22' height='22' rx='3' fill='%23c99a5c'/%3E%3Crect x='7' y='7' width='18' height='18' rx='2' fill='%23ffe6b0'/%3E%3Crect x='11' y='9' width='3' height='12' fill='%237b4a2a'/%3E%3Crect x='14' y='13' width='8' height='3' fill='%237b4a2a'/%3E%3C/svg%3E">
@@ -17,7 +18,7 @@
     <div class="title-veil"></div>
     <div class="title-inner">
       <div class="brand">
-        <div class="brand-kicker">ANCIENT RUIN PUZZLE RPG</div>
+        <div class="brand-kicker">고대 유적 퍼즐 RPG</div>
         <h1 class="brand-kr">룬 스위퍼</h1>
         <div class="brand-en">RUNE&nbsp;SWEEPER</div>
         <p class="brand-sub">숫자를 읽고, 몬스터를 넘어뜨리고, 태양을 이겨라</p>
@@ -79,17 +80,18 @@
       <div id="stageArt">
         <div class="sa-bg" id="saBg"></div>
         <div class="sa-veil"></div>
-        <div class="sa-info"><span id="saKicker">RUIN 01</span><b id="saEn">SANDSTONE THRESHOLD</b></div>
+        <div class="sa-info"><span id="saKicker">유적 1 / 5</span><b id="saName">사암의 문턱</b></div>
         <div class="sa-boss"><img id="saBossArt" alt=""><span id="saBossName">보스</span></div>
       </div>
       <canvas id="cv" aria-label="룬 스위퍼 보드"></canvas>
       <div id="levelBanner" class="hidden">LEVEL UP<i></i></div>
     </div>
     <footer id="toolbar">
-      <button id="btnMemo" class="tool"><span class="flag-ico"></span><b>메모</b><em>길게 눌러도 깃발</em></button>
-      <div id="hintLine">숫자 = 인접 몬스터 전투력 합</div>
+      <button id="btnMemo" class="tool"><span class="flag-ico"></span><b>메모</b><em>길게 눌러도 메모</em></button>
+      <div id="hintLine">숫자 = 인접 몬스터 전투력 합 · 길게 누르면 메모</div>
       <button id="btnPause2" class="tool"><span class="pause-ico"></span><b>일시정지</b></button>
     </footer>
+    <div id="memoPad" class="hidden" aria-label="메모 팔레트"></div>
   </section>
 
   <div id="toasts"></div>

@@ -105,7 +105,7 @@ window.RS = window.RS || {};
           addRing(px, py, 10, 150, "#ffe066");
           addRing(px, py, 4, 70, "#fffbe0");
           beams.push({ x: px, y: py, life: 0, max: 0.7, col: "#ffe066" });
-          floats.push({ x: px, y: py - 26, text: "LEVEL UP", big: true, life: 0, max: 1.25, col: "#ffe066" });
+          floats.push({ x: px, y: py - 26, text: "레벨 업", big: true, life: 0, max: 1.25, col: "#ffe066" });
           flashes.push({ t: 0, life: 0.5, col: "rgba(255,224,102,.45)" });
           shakes = Math.max(shakes, 3);
           break;
@@ -149,6 +149,15 @@ window.RS = window.RS || {};
           }
           flashes.push({ t: 0, life: 0.7, col: "rgba(255,240,190,.7)" });
           shakes = Math.max(shakes, 4);
+          break;
+        }
+        case "threat": {
+          addRing(cx, cy, 4, 30, "#e6a93a");
+          addFloat(cx, Math.max(18, cy - 10), "!" + ev.power, "#a06a20", 0.9);
+          break;
+        }
+        case "mark": {
+          addRing(cx, cy, 3, 22, ev.mark ? "#ffe9a8" : "#c8b89a");
           break;
         }
         case "brick": { addDust(cx, cy, 5, "sand"); shakes = Math.max(shakes, 1); break; }
@@ -315,15 +324,21 @@ window.RS = window.RS || {};
     if (!openTex) {
       if (c.kind === "boss") { ctx.fillStyle = "rgba(255,224,102,.95)"; ctx.fillRect(T - 8, 7, 2, 2); ctx.fillRect(7, 9, 2, 2); }
       if (c.exposed) drawExposed(c, pal);
-      if (c.flagged) {
+      const mk = c.mark || 0;
+      if (mk === 10) {
         drawPic("it_flag", 1, 1, T - 2, T - 2);
-        if (c.flagged >= 2) {
-          SP.drawDigits(ctx, String(c.flagged), T - 11, T - 12, 1, c.flagged === 2 ? "#1f55b8" : "#c03020", "#fff8e8");
-        }
+      } else if (mk >= 1) {
+        const txt = String(mk), sc = 2, w = SP.digitWidth(txt, sc);
+        const bx = Math.round((T - w) / 2), by = Math.round(T / 2 - 7);
+        ctx.fillStyle = "rgba(255,248,232,.95)";
+        ctx.fillRect(bx - 3, by - 2, w + 6, 18);
+        ctx.strokeStyle = "rgba(150,100,52,.85)"; ctx.lineWidth = 1.5;
+        ctx.strokeRect(bx - 3, by - 2, w + 6, 18);
+        SP.drawDigits(ctx, txt, bx, by, sc, NUM_COLORS[Math.min(10, mk)] || "#7a4a00", null);
       }
-      if (c.known > 0) {
+      if (c.known > 9 && mk !== 10) {
         ctx.fillStyle = "#fff8e8"; ctx.fillRect(T - 11, 1, 10, 12);
-        ctx.fillStyle = "#d8402a"; ctx.fillRect(T - 8, 3, 4, 5); ctx.fillRect(T - 8, 10, 4, 2);
+        ctx.fillStyle = "#d8402a"; ctx.fillRect(T - 8, 3, 4, 6); ctx.fillRect(T - 8, 10, 4, 2);
       }
       if (c.kind === "brick" && c.brick > 0) {
         ctx.strokeStyle = "rgba(80,45,20,.8)"; ctx.lineWidth = 2;
@@ -380,23 +395,19 @@ window.RS = window.RS || {};
       const w = SP.digitWidth(txt, sc);
       SP.drawDigits(ctx, txt, Math.round((T - w) / 2), Math.round(T / 2 - 7 * sc / 2), sc, col, null, fog ? "#eaf6ff" : "rgba(255,248,234,.9)");
       if (!fog && canChord(c)) { ctx.fillStyle = "#2f9e6a"; ctx.fillRect(T - 6, T - 8, 4, 4); }
+      if (!fog && chordDeduct(c)) { ctx.fillStyle = "#e6a93a"; ctx.fillRect(T - 6, T - 8, 4, 4); }
     } else {
       ctx.fillStyle = "rgba(90,58,30,.3)"; ctx.fillRect(10, 12, 2, 2); ctx.fillRect(20, 20, 2, 2);
     }
   }
 
   function canChord(c) {
-    const num = G.numberAt(run, c.x, c.y);
-    if (!num || G.fogged(run, c.x, c.y)) return false;
-    let known = 0, unknown = 0;
-    for (const d of [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]]) {
-      const nx = c.x + d[0], ny = c.y + d[1];
-      if (nx < 0 || ny < 0 || nx >= run.cols || ny >= run.rows) continue;
-      const n = run.cells[ny * run.cols + nx];
-      if (n.opened && G.isThreat(n)) known += G.powerOf(n);
-      else if (!n.opened) unknown++;
-    }
-    return num - known <= 0 && unknown > 0;
+    const info = G.chordInfo(run, c.x, c.y);
+    return info.num > 0 && info.rem === 0 && info.unknown.some(n => n.kind !== "mine");
+  }
+  function chordDeduct(c) {
+    const info = G.chordInfo(run, c.x, c.y);
+    return info.num > 0 && info.rem > 0 && info.unknown.length === 1;
   }
 
   function drawExposed(c, pal) {

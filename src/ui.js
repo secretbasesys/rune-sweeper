@@ -13,6 +13,7 @@ window.RS = window.RS || {};
   let SAVE = null, run = null, memo = false, busy = false, playing = false;
   let pressTimer = null, longFired = false, downPt = null, downCell = null, moved = false;
   let lastTap = 0;
+  let memoTool = null, memoPadCell = null, padAt = 0, hoverCell = null;
 
   /* ---------------- 저장 ---------------- */
   function defaultSave() {
@@ -73,20 +74,49 @@ window.RS = window.RS || {};
     for (const s of ["scrTitle", "scrStages", "scrGame"]) $(s).classList.toggle("hidden", s !== id);
   }
   function openModal(html, cls) {
+    closeMemoPad();
     $("modalCard").className = "modal-card" + (cls ? " " + cls : "");
     $("modalCard").innerHTML = html;
     $("modal").classList.remove("hidden");
     $("modalCard").scrollTop = 0;
   }
   function closeModal() { $("modal").classList.add("hidden"); }
-  function toast(msg, kind) {
-    const t = document.createElement("div");
+  /* 같은 key의 토스트는 새 줄을 쌓지 않고 그 줄을 갱신한다 (최대 3줄) */
+  const toastEls = new Map();
+  function toast(msg, kind, key) {
+    const box = $("toasts");
+    key = key || ("msg|" + msg + "|" + (kind || ""));
+    let t = toastEls.get(key);
+    if (t && t.parentNode) {
+      t.className = "toast" + (kind ? " " + kind : "") + " bump";
+      t.textContent = msg;
+      t.style.animation = "none";
+      void t.offsetWidth;
+      t.style.animation = "";
+      clearTimeout(t._t);
+      t._t = setTimeout(() => { t.remove(); toastEls.delete(key); }, 2600);
+      return t;
+    }
+    t = document.createElement("div");
     t.className = "toast" + (kind ? " " + kind : "");
     t.textContent = msg;
-    $("toasts").appendChild(t);
-    setTimeout(() => t.remove(), 2600);
-    const kids = $("toasts").children;
-    if (kids.length > 3) kids[0].remove();
+    t._key = key;
+    box.appendChild(t);
+    toastEls.set(key, t);
+    t._t = setTimeout(() => { t.remove(); toastEls.delete(key); }, 2600);
+    while (box.children.length > 3) {
+      const first = box.firstElementChild;
+      if (!first) break;
+      toastEls.delete(first._key);
+      clearTimeout(first._t);
+      first.remove();
+    }
+    return t;
+  }
+  function clearToasts() {
+    const box = $("toasts");
+    for (const t of [...box.children]) { clearTimeout(t._t); t.remove(); }
+    toastEls.clear();
   }
   function fmtTime(sec) {
     sec = Math.max(0, Math.round(sec));
@@ -96,6 +126,7 @@ window.RS = window.RS || {};
   /* ---------------- 타이틀 ---------------- */
   function showTitle() {
     run = null; playing = false; memo = false;
+    closeMemoPad(); clearToasts();
     screen("scrTitle");
     $("titleBg").style.backgroundImage = ASSETS.title ? "url(" + ASSETS.title + ")" : "";
     const pr = prog();
@@ -135,7 +166,7 @@ window.RS = window.RS || {};
         '<div class="sc-veil"></div>' +
         '<div class="sc-body">' +
           '<div class="sc-num">' + (locked ? "잠" : i + 1) + '</div>' +
-          '<div class="sc-txt"><h3>' + st.name + '</h3><div class="en">' + st.en + '</div><p>' + (st.short || st.intro) + '</p></div>' +
+          '<div class="sc-txt"><h3>' + st.name + '</h3><div class="en">유적 ' + (i + 1) + ' / 5</div><p>' + (st.short || st.intro) + '</p></div>' +
           '<div class="sc-meta">' +
             (done ? '<span class="sc-badge done">클리어</span>' : (locked ? '<span class="sc-badge">잠김</span>' : '<span class="sc-badge">도전</span>')) +
             (best ? '<span class="sc-badge best">최고 ' + best.toLocaleString() + '</span>' : '') +
@@ -173,6 +204,7 @@ window.RS = window.RS || {};
   }
   function beginRun(r) {
     run = r; playing = true; memo = false; busy = false;
+    closeMemoPad(); clearToasts();
     $("scrGame").style.backgroundImage = stageBackdrop(r) ? "url(" + stageBackdrop(r) + ")" : "";
     screen("scrGame");
     R.setRun(run);
@@ -187,7 +219,7 @@ window.RS = window.RS || {};
     const st = D.STAGES[r.stageIndex];
     let kicker, title, sub, art, extra = "";
     if (r.mode === "campaign") {
-      kicker = "RUIN " + (r.stageIndex + 1) + " / 5";
+      kicker = "유적 " + (r.stageIndex + 1) + " / 5";
       title = st.name;
       sub = st.intro;
       art = ASSETS[st.back] || "";
@@ -196,7 +228,7 @@ window.RS = window.RS || {};
         '<div class="stat"><span>보스 전투력</span><b>' + r.boss.power + '</b></div></div>' +
         '<p class="tip-line">' + st.bossHint + '</p>';
     } else if (r.mode === "daily") {
-      kicker = "TODAY · " + r.dateKey;
+      kicker = "오늘의 유적 · " + r.dateKey;
       title = "오늘의 유적";
       sub = st.name + " — 오늘만 열리는 변형 유적";
       art = ASSETS[st.back] || "";
@@ -205,7 +237,7 @@ window.RS = window.RS || {};
         return '<div class="stat"><span>' + m.name + '</span><b>' + m.desc + '</b></div>';
       }).join("") + '</div><p class="tip-line">보스 전투력 ' + r.boss.power + ' · 시작 HP ' + r.player.hp + '</p>';
     } else {
-      kicker = "ENDLESS · FLOOR " + (r.floor + 1);
+      kicker = "무한 유적 · " + (r.floor + 1) + "층";
       title = "무한 유적 " + (r.floor + 1) + "층";
       sub = "발을 내디딜수록 유적은 더 깊고 사나워집니다";
       art = ASSETS[st.back] || "";
@@ -230,14 +262,14 @@ window.RS = window.RS || {};
 
   function showTutorial() {
     openModal(
-      '<div class="mc-kicker">MONSTERSWEEPER · 첫 탐사</div>' +
+      '<div class="mc-kicker">룬 스위퍼 · 첫 탐사</div>' +
       '<h3 class="mc-title">세 가지만 기억하세요</h3>' +
       '<div class="tut-steps">' +
         '<div class="tut-step"><img src="' + R.picURL("mon_beetle") + '"><div><b>숫자 = 인접 몬스터의 전투력 합</b><span>0을 열면 주변이 물결처럼 열립니다.</span></div></div>' +
         '<div class="tut-step"><img src="' + R.picURL("mon_wisp") + '"><div><b>몬스터를 열면 그 전투력만큼 HP를 잃습니다</b><span>HP 0은 살아 있고, 0 미만일 때만 패배합니다.</span></div></div>' +
         '<div class="tut-step"><img src="' + R.picURL("mon_twin") + '"><div><b>레벨업 = 전체 회복 + 최대 HP +1</b><span>XP는 다음 레벨로 이월됩니다.</span></div></div>' +
       '</div>' +
-      '<p class="tip-line">길게 누르거나 오른쪽 클릭으로 깃발을 꽂을 수 있습니다.</p>' +
+      '<p class="tip-line">길게 누르면 메모 팔레트가 열립니다 — ✕·1~9로 이 칸의 위협을 적어 두세요.</p>' +
       '<div class="mc-buttons"><button class="btn primary" id="btnTutGo">탐사 시작</button></div>'
     );
     $("btnTutGo").addEventListener("click", () => { A.play("click"); SAVE.tutorial = true; persist(); closeModal(); });
@@ -259,8 +291,8 @@ window.RS = window.RS || {};
     $("hudStage").textContent = stageLabel;
     const st = D.STAGES[run.stageIndex];
     $("saBg").style.backgroundImage = ASSETS[st.back] ? "url(" + ASSETS[st.back] + ")" : "";
-    $("saKicker").textContent = run.mode === "endless" ? ("FLOOR " + String(run.floor + 1).padStart(2, "0")) : (run.mode === "daily" ? "TODAY" : "RUIN " + String(run.stageIndex + 1).padStart(2, "0"));
-    $("saEn").textContent = st.en;
+    $("saKicker").textContent = run.mode === "endless" ? ("무한 유적 " + (run.floor + 1) + "층") : (run.mode === "daily" ? "오늘의 유적" : ("유적 " + (run.stageIndex + 1) + " / 5"));
+    $("saName").textContent = st.name;
     const bossArt = ASSETS[D.BOSSES[st.boss].art] || "";
     $("saBossArt").src = bossArt;
     $("saBossName").textContent = D.BOSSES[st.boss].name;
@@ -281,8 +313,9 @@ window.RS = window.RS || {};
     $("btnMemo").classList.toggle("on", memo);
     $("btnMemo").querySelector("b").textContent = memo ? "메모 ON" : "메모";
     $("btnMemoTop").classList.toggle("on", memo);
-    $("hintLine").textContent = memo ? "칸을 눌러 깃발 1→2→3→해제" :
-      (run.boss.defeated ? "승천의 문을 밟으면 유적 클리어" : "숫자 = 인접 몬스터 전투력 합");
+    $("hintLine").textContent = memoTool != null ? "메모 " + (memoTool === 10 ? "✕" : memoTool === 0 ? "지우기" : memoTool) + " — 칸을 눌러 찍기" :
+      (memo ? "메모 — 칸을 눌러 ✕·1~9" :
+      (run.boss.defeated ? "승천의 문을 밟으면 클리어" : "숫자 = 인접 전투력 합 · 길게 눌러 메모"));
   }
 
   /* ---------------- 입력 ---------------- */
@@ -293,6 +326,100 @@ window.RS = window.RS || {};
     if (x < 0 || y < 0 || x >= run.cols || y >= run.rows) return null;
     return { x, y };
   }
+  /* ---------------- 메모 팔레트 ---------------- */
+  function padButtonsHTML() {
+    let s = '<button class="mp-tool x" data-m="10" aria-label="위험 표시">✕</button>';
+    for (let i = 1; i <= 9; i++) s += '<button class="mp-tool" data-m="' + i + '">' + i + '</button>';
+    s += '<button class="mp-tool clear" data-m="0">지우기</button>';
+    return s;
+  }
+  function buildMemoPad() {
+    const pad = $("memoPad");
+    if (!pad) return;
+    pad.innerHTML =
+      '<div class="mp-head"><span id="mpWhere">메모 — 칸을 찍으세요</span><button class="mp-close" id="mpClose" aria-label="메모 닫기">닫기</button></div>' +
+      '<div class="mp-grid">' + padButtonsHTML() + '</div>';
+    pad.querySelectorAll(".mp-tool").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const m = +btn.dataset.m;
+        memoTool = (memoTool === m) ? null : m;
+        paintPad();
+        if (memoPadCell && memoTool != null) applyMark(memoPadCell.x, memoPadCell.y, m);
+        if (memoTool != null) A.play("flag");
+      });
+    });
+    $("mpClose").addEventListener("click", (e) => { e.stopPropagation(); closeMemoPad(); });
+    pad.addEventListener("pointerdown", (e) => e.stopPropagation());
+  }
+  function paintPad() {
+    const pad = $("memoPad");
+    if (!pad) return;
+    pad.querySelectorAll(".mp-tool").forEach(b => b.classList.toggle("on", memoTool != null && +b.dataset.m === memoTool));
+    const jump = pad.querySelector(".mp-jump");
+    if (jump) jump.remove();
+    const info = (run && memoPadCell) ? G.chordInfo(run, memoPadCell.x, memoPadCell.y) : null;
+    if (info && info.num > 0 && info.unknown.length === 1 && info.rem > 0) {
+      const b = document.createElement("button");
+      b.className = "mp-tool jump";
+      b.textContent = "위협 " + Math.min(9, info.rem);
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        applyMark(info.unknown[0].x, info.unknown[0].y, Math.min(9, info.rem));
+        paintPad();
+      });
+      pad.querySelector(".mp-grid").appendChild(b);
+    }
+    if (run) updateHUD();
+  }
+  function positionPad(x, y) {
+    const pad = $("memoPad"), cvEl = $("cv");
+    if (!pad || !cvEl || !run) return;
+    const box = cvEl.getBoundingClientRect();
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const padW = Math.min(vw * 0.96, 420);
+    const padH = pad.offsetHeight || 118;
+    const cellW = box.width / run.cols, cellH = box.height / run.rows;
+    const cellX = box.left + (x + 0.5) * cellW;
+    const cellTop = box.top + y * cellH;
+    const cellBottom = cellTop + cellH;
+    let left = Math.max(4, Math.min(vw - padW - 4, cellX - padW / 2));
+    let top = cellTop - padH - 8;
+    if (top < 56) top = cellBottom + 8;
+    top = Math.max(56, Math.min(vh - padH - 8, top));
+    pad.style.width = padW + "px";
+    pad.style.left = Math.round(left) + "px";
+    pad.style.top = Math.round(top) + "px";
+    pad.style.bottom = "auto";
+    pad.style.transform = "none";
+  }
+  function openMemoPad(x, y) {
+    if (!run) return;
+    const c = run.cells[y * run.cols + x];
+    if (!c || c.opened) return;
+    memoPadCell = { x, y };
+    padAt = Date.now();
+    $("mpWhere").textContent = "메모 — " + (x + 1) + "열 " + (y + 1) + "행";
+    $("memoPad").classList.remove("hidden");
+    paintPad();
+    positionPad(x, y);
+  }
+  function closeMemoPad() {
+    memoPadCell = null; memoTool = null;
+    const pad = $("memoPad");
+    if (pad) pad.classList.add("hidden");
+  }
+  function applyMark(x, y, mark) {
+    if (!run || run.over) return false;
+    const r = G.setMark(run, x, y, mark);
+    if (!r.ok) return false;
+    A.play(mark ? "flag" : "click");
+    R.nowPress(x, y);
+    R.pushEvents([{ type: "mark", x, y, mark }]);
+    updateHUD(); saveRun();
+    return true;
+  }
+
   function onDown(e) {
     if (!playing || !run || busy || run.over) return;
     if (e.button === 2) return;
@@ -306,12 +433,14 @@ window.RS = window.RS || {};
     pressTimer = setTimeout(() => {
       if (!downCell || moved) return;
       longFired = true;
-      if (run.cells[c.y * run.cols + c.x].opened) return;
-      const r = G.toggleFlag(run, c.x, c.y);
-      if (r.ok) { A.play("flag"); R.pushEvents([{ type: "open", x: c.x, y: c.y, num: 0 }]); updateHUD(); saveRun(); }
-    }, 400);
+      const cc = run.cells[c.y * run.cols + c.x];
+      if (!cc || cc.opened) return;
+      A.play("click");
+      openMemoPad(c.x, c.y);
+    }, 360);
   }
   function onMove(e) {
+    if (playing && run) hoverCell = cellFromEvent(e);
     if (!downPt) return;
     if (Math.abs(e.clientX - downPt.x) > 9 || Math.abs(e.clientY - downPt.y) > 9) { moved = true; clearTimeout(pressTimer); }
   }
@@ -326,17 +455,28 @@ window.RS = window.RS || {};
     if (wasMoved) return;
     if (Date.now() - lastTap < 80) return;
     lastTap = Date.now();
-    if (memo) {
-      const r = G.toggleFlag(run, c.x, c.y);
-      if (r.ok) { A.play("flag"); updateHUD(); saveRun(); }
+    const cellNow = run.cells[c.y * run.cols + c.x];
+    /* 메모 도구가 선택돼 있으면 닫힌 칸에 바로 찍는다 */
+    if (memoTool != null && cellNow && !cellNow.opened) {
+      applyMark(c.x, c.y, memoTool);
+      return;
+    }
+    if (memo && cellNow && !cellNow.opened) {
+      A.play("click");
+      openMemoPad(c.x, c.y);
+      return;
+    }
+    if (cellNow && !cellNow.opened && cellNow.mark) {
+      toast("메모한 칸 — 길게 눌러 고치기", null, "marked");
+      R.nowPress(c.x, c.y);
       return;
     }
     A.play("step");
-    const cc = run.cells[c.y * run.cols + c.x];
+    const cc = cellNow;
     if (cc && cc.kind === "boss" && !cc.opened && run.player.hp < run.boss.power) {
       const def = D.BOSSES[D.STAGES[run.stageIndex].boss];
       openModal(
-        '<div class="mc-kicker">WARNING</div><h3 class="mc-title fail" style="font-size:22px">아직 무리입니다</h3>' +
+        '<div class="mc-kicker">잠깐</div><h3 class="mc-title fail" style="font-size:22px">아직 무리입니다</h3>' +
         '<p class="mc-sub">' + def.name + '의 전투력은 <b>' + run.boss.power + '</b>.<br>지금 HP <b>' + run.player.hp + '</b>으로 밀면 쓰러집니다.</p>' +
         '<p class="tip-line">HP ' + run.boss.power + ' 이상을 만들고 다시 도전하세요. 레벨업은 전체 회복입니다.</p>' +
         '<div class="mc-buttons"><button class="btn primary" id="btnBossBack">돌아가기</button>' +
@@ -359,10 +499,23 @@ window.RS = window.RS || {};
   function onContext(e) {
     e.preventDefault();
     if (!playing || !run || busy || run.over) return;
+    if (longFired || Date.now() - padAt < 700) return;
     const c = cellFromEvent(e);
     if (!c) return;
-    const r = G.toggleFlag(run, c.x, c.y);
+    const cell0 = run.cells[c.y * run.cols + c.x];
+    if (!cell0 || cell0.opened) return;
+    const r = G.setMark(run, c.x, c.y, (cell0.mark || 0) === 10 ? 0 : 10);
     if (r.ok) { A.play("flag"); updateHUD(); saveRun(); }
+  }
+  function onKey(e) {
+    if (!playing || !run || busy || run.over) return;
+    if (!hoverCell) return;
+    const c = hoverCell;
+    const cell0 = run.cells[c.y * run.cols + c.x];
+    if (!cell0 || cell0.opened) return;
+    if (e.key >= "1" && e.key <= "9") { applyMark(c.x, c.y, +e.key); e.preventDefault(); }
+    else if (e.key === "x" || e.key === "X") { applyMark(c.x, c.y, 10); e.preventDefault(); }
+    else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") { applyMark(c.x, c.y, 0); e.preventDefault(); }
   }
 
   /* ---------------- 이벤트 처리 ---------------- */
@@ -391,17 +544,18 @@ window.RS = window.RS || {};
           levelUps.push(ev);
           break;
         }
-        case "spring": A.play("heal"); see("gimmicks", "spring"); toast("회복 샘 — HP +" + ev.amount, "good"); break;
-        case "chest": A.play("chest"); see("gimmicks", "chest"); toast("보물상자 — 점수 +50", "gold"); break;
-        case "orb": A.play("orb"); see("gimmicks", "orb"); toast("투시 수정구 — 3×3을 살펴봤습니다", "good"); break;
-        case "mine": A.play("mine"); see("gimmicks", "mine"); toast("룬 지뢰! HP 2 피해", "warn"); break;
-        case "guardian": A.play("orb"); see("gimmicks", "guardian"); toast("해제 수호자 — 룬 지뢰 " + (ev.cleared || []).length + "개 해제", "good"); break;
-        case "gem": A.play("chest"); toast("해제된 룬 — XP +2", "good"); break;
+        case "spring": A.play("heal"); see("gimmicks", "spring"); toast("회복 샘 — HP +" + ev.amount, "good", "spring"); break;
+        case "chest": A.play("chest"); see("gimmicks", "chest"); toast("보물상자 — 점수 +50", "gold", "chest"); break;
+        case "orb": A.play("orb"); see("gimmicks", "orb"); toast("투시 수정구 — 주변 3×3을 살펴봤습니다", "good", "orb"); break;
+        case "mine": A.play("mine"); see("gimmicks", "mine"); toast("룬 지뢰! HP 2 피해", "warn", "mine"); break;
+        case "guardian": A.play("orb"); see("gimmicks", "guardian"); toast("해제 수호자 — 룬 지뢰 " + (ev.cleared || []).length + "개 해제", "good", "guardian"); break;
+        case "gem": A.play("chest"); toast("해제된 룬 — XP +2", "good", "gem"); break;
         case "brick": A.play("brick"); see("gimmicks", "brick"); break;
-        case "mimicTease": A.play("chest"); see("gimmicks", "mimic"); toast("보물상자…인가? 한 번 더 누르면 열립니다", "gold"); break;
-        case "threat": toast("이 칸의 위협은 " + ev.power, "warn"); break;
+        case "mimicTease": A.play("chest"); see("gimmicks", "mimic"); toast("보물상자…인가? 한 번 더 누르면 열립니다", "gold", "mimic"); break;
+        case "threat": toast("이 칸의 위협은 " + ev.power + " — 메모에 적었습니다", "warn", "threat"); break;
+        case "chordBad": { A.play("hurt"); R.shake(1.2); toast("메모의 합이 숫자보다 " + ev.over + " 큽니다", "warn", "chordBad"); break; }
         case "shamanFog": break;
-        case "fogClear": toast("안개가 걷혔습니다", "good"); break;
+        case "fogClear": toast("안개가 걷혔습니다", "good", "fog"); break;
         case "chord": A.play("chord"); see("gimmicks", "wave"); break;
         case "wave": see("gimmicks", "wave"); break;
         case "bossFight": bossFight = ev; break;
@@ -414,9 +568,11 @@ window.RS = window.RS || {};
     saveRun();
     const flashLevel = (delay) => {
       if (!levelUps.length) return;
+      const gained = levelUps.reduce((a, e) => a + (e.count || 1), 0);
+      const last = levelUps[levelUps.length - 1];
       setTimeout(() => {
         A.play("levelup");
-        toast("레벨 업! 최대 HP +1 · 전체 회복", "gold");
+        toast("레벨 업! Lv " + last.level + " · 최대 HP +" + gained, "gold", "levelup");
       }, delay || 0);
     };
     if (bossFight) {
@@ -426,7 +582,7 @@ window.RS = window.RS || {};
       const survived = bossFight.survived;
       setTimeout(() => {
         busy = false;
-        if (survived) { toast("보스 격파 — 승천의 문이 열렸습니다", "gold"); flashLevel(200); }
+        if (survived) { toast("보스 격파 — 승천의 문이 열렸습니다", "gold", "bossDown"); flashLevel(200); }
       }, 1600);
     } else {
       flashLevel(40);
@@ -526,7 +682,7 @@ window.RS = window.RS || {};
     }
     const title = r.mode === "daily" ? "오늘의 유적 클리어!" : "유적 클리어!";
     openModal(
-      '<div class="mc-kicker">' + (r.mode === "campaign" ? "RUIN " + (r.stageIndex + 1) : r.mode === "daily" ? "TODAY" : "ENDLESS") + '</div>' +
+      '<div class="mc-kicker">' + (r.mode === "campaign" ? "유적 " + (r.stageIndex + 1) : r.mode === "daily" ? "오늘의 유적" : "무한 유적") + '</div>' +
       '<h3 class="mc-title win">' + title + '</h3>' +
       '<p class="mc-sub">' + D.STAGES[r.stageIndex].name + ' — 승천의 문을 밟았습니다</p>' +
       '<div class="mc-art" style="background-image:url(' + (ASSETS[st_back(r)]) + ')"></div>' +
@@ -562,7 +718,7 @@ window.RS = window.RS || {};
     SAVE.run = null; persist();
     const tip = D.TIPS[Math.floor(Math.random() * D.TIPS.length)];
     openModal(
-      '<div class="mc-kicker">EXPLORER DOWN</div>' +
+      '<div class="mc-kicker">HP 0 미만</div>' +
       '<h3 class="mc-title fail">탐사 실패</h3>' +
       '<p class="mc-sub">HP가 0 미만으로 떨어졌습니다. 0까지는 버틸 수 있습니다.</p>' +
       statGrid(r) +
@@ -593,7 +749,7 @@ window.RS = window.RS || {};
     const picks = [];
     while (picks.length < 3 && pool.length) picks.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
     openModal(
-      '<div class="mc-kicker">FLOOR ' + floorDone + ' CLEAR</div>' +
+      '<div class="mc-kicker">무한 유적 · ' + floorDone + '층</div>' +
       '<h3 class="mc-title win">' + floorDone + '층 돌파!</h3>' +
       '<p class="mc-sub">더 깊이 내려가기 전, 축복 하나를 고르세요</p>' +
       '<div class="score-line"><em>현재 점수</em><b>' + run.score.toLocaleString() + '</b></div>' +
@@ -626,7 +782,7 @@ window.RS = window.RS || {};
     if (!run || run.over) return;
     const r = run;
     openModal(
-      '<div class="mc-kicker">PAUSE</div><h3 class="mc-title">잠시 쉬기</h3>' +
+      '<div class="mc-kicker">일시정지</div><h3 class="mc-title">잠시 쉬기</h3>' +
       '<div class="stat-grid">' +
         '<div class="stat"><span>유적</span><b>' + D.STAGES[r.stageIndex].name + '</b></div>' +
         '<div class="stat"><span>층</span><b>' + (r.mode === "endless" ? (r.floor + 1) + "층" : "-") + '</b></div>' +
@@ -665,14 +821,14 @@ window.RS = window.RS || {};
   /* ---------------- 규칙 ---------------- */
   function showHelp(fromPause) {
     openModal(
-      '<div class="mc-kicker">MONSTERSWEEPER · 규칙</div>' +
+      '<div class="mc-kicker">룬 스위퍼 · 규칙</div>' +
       '<h3 class="mc-title">룬 스위퍼 하는 법</h3>' +
       '<div class="rule"><span class="rn">1</span><p><b>숫자는 인접 8칸 활성 몬스터의 전투력 합</b>입니다. 0인 칸을 열면 주변이 연쇄로 열립니다.</p></div>' +
       '<div class="rule"><span class="rn">2</span><p>몬스터를 열면 <b>그 전투력만큼 HP를 잃고</b> 같은 양의 XP를 얻습니다. <b>HP 0은 생존, 0 미만은 패배</b>입니다.</p></div>' +
       '<div class="rule"><span class="rn">3</span><p><b>XP가 차면 즉시 레벨업</b> — 최대 HP +1과 전체 회복, 남은 XP는 다음 레벨로 이월됩니다.</p></div>' +
-      '<div class="rule"><span class="rn">4</span><p>깃발은 <b>길게 누르기</b>, <b>메모 모드</b>, 오른쪽 클릭으로 꽂습니다. 숫자 칸을 탭하면 남은 위협이 0일 때 주변을 한 번에 엽니다.</p></div>' +
+      '<div class="rule"><span class="rn">4</span><p><b>메모</b>는 길게 누르기(또는 메모 모드에서 탭)로 팔레트를 열고 <b>✕</b>나 <b>1~9</b>를 찍습니다. 숫자를 메모해 두면 <b>숫자 칸을 탭할 때 그 합까지 더해</b> 남은 위협이 0이면 주변이 한 번에 열립니다.</p></div>' +
       '<div class="rule"><span class="rn">5</span><p><b>보스를 처치한 뒤 승천의 문을 밟으면</b> 유적 클리어. 보스는 HP가 전투력 이상일 때 안전합니다.</p></div>' +
-      '<div class="rule"><span class="rn">6</span><p>안개 주술사는 숫자를 가리고, 룬 지뢰는 숫자에 잡히지 않습니다. 해제 수호자를 찾으세요.</p></div>' +
+      '<div class="rule"><span class="rn">6</span><p>안개 주술사는 숫자를 <b>?</b>로 가리고, 룬 지뢰는 숫자에 잡히지 않습니다. 해제 수호자를 찾으세요.</p></div>' +
       '<div class="mc-buttons" style="margin-top:10px"><button class="btn primary" id="btnHelpClose">알겠습니다</button></div>'
     );
     $("btnHelpClose").addEventListener("click", () => { closeModal(); if (fromPause) showPause(); });
@@ -703,7 +859,7 @@ window.RS = window.RS || {};
       }).join("") + "</div>";
     }
     openModal(
-      '<div class="mc-kicker">CODEX</div><h3 class="mc-title">도감</h3>' +
+      '<div class="mc-kicker">도감</div><h3 class="mc-title">모은 기록</h3>' +
       '<button class="modal-x" id="btnMX">✕</button>' +
       '<div class="tabs">' +
         '<button class="tab' + (codexTab === "monsters" ? " on" : "") + '" data-t="monsters">몬스터 ' + Object.keys(c.monsters).filter(k => D.MONSTERS[k]).length + '/' + Object.keys(D.MONSTERS).length + '</button>' +
@@ -735,7 +891,7 @@ window.RS = window.RS || {};
     const g = D.GIMMICKS.find(x => x.id === id), un = !!prog().codex.gimmicks[id];
     if (!un) { toast("아직 만나지 못한 기믹입니다"); return; }
     openModal(
-      '<div class="mc-kicker">GIMMICK</div><h3 class="mc-title" style="font-size:20px">' + g.name + '</h3>' +
+      '<div class="mc-kicker">기믹</div><h3 class="mc-title" style="font-size:20px">' + g.name + '</h3>' +
       '<p class="mc-sub" style="margin-top:6px">' + g.desc + '</p>' +
       '<div class="mc-buttons"><button class="btn" id="btnBackCodex">도감으로</button></div>'
     );
@@ -745,7 +901,7 @@ window.RS = window.RS || {};
     const st = D.STAGES.find(s => s.id === id), un = !!prog().codex.ruins[id];
     if (!un) { toast("아직 가 보지 않은 유적입니다"); return; }
     openModal(
-      '<div class="mc-kicker">' + st.en + '</div><h3 class="mc-title" style="font-size:22px">' + st.name + '</h3>' +
+      '<div class="mc-kicker">유적 ' + (D.STAGES.indexOf(st) + 1) + ' / 5</div><h3 class="mc-title" style="font-size:22px">' + st.name + '</h3>' +
       '<div class="mc-art" style="background-image:url(' + (ASSETS[st.back] || "") + ')"></div>' +
       '<p class="mc-sub">' + st.intro + '</p>' +
       '<div class="stat-grid"><div class="stat"><span>보스</span><b>' + D.BOSSES[st.boss].name + '</b></div>' +
@@ -768,7 +924,7 @@ window.RS = window.RS || {};
         '<div class="ach-prog">' + (got ? "달성" : cur + "/" + a.goal) + '</div></div>';
     }).join("");
     openModal(
-      '<div class="mc-kicker">ACHIEVEMENTS</div><h3 class="mc-title">업적 ' + achCount() + '/' + D.ACHIEVEMENTS.length + '</h3>' +
+      '<div class="mc-kicker">업적</div><h3 class="mc-title">업적 ' + achCount() + '/' + D.ACHIEVEMENTS.length + '</h3>' +
       '<button class="modal-x" id="btnMX">✕</button>' +
       '<div class="ach-list">' + list + '</div>' +
       '<div class="mc-buttons" style="margin-top:12px"><button class="btn primary" id="btnAchClose">닫기</button></div>', "wide"
@@ -805,8 +961,10 @@ window.RS = window.RS || {};
     $("btnMenu").addEventListener("click", () => { A.play("click"); showPause(); });
     $("btnPause2").addEventListener("click", () => { A.play("click"); showPause(); });
     const toggleMemo = () => {
-      memo = !memo; A.play("flag"); updateHUD();
-      toast(memo ? "메모 모드 — 칸을 눌러 깃발" : "메모 모드 해제");
+      memo = !memo; A.play("flag");
+      if (!memo) closeMemoPad();
+      updateHUD();
+      toast(memo ? "메모 모드 — 칸을 눌러 ✕·1~9 찍기" : "메모 모드 해제", null, "memoMode");
     };
     $("btnMemo").addEventListener("click", toggleMemo);
     $("btnMemoTop").addEventListener("click", toggleMemo);
@@ -819,6 +977,8 @@ window.RS = window.RS || {};
     cv.addEventListener("pointercancel", () => { clearTimeout(pressTimer); downPt = null; downCell = null; });
     cv.addEventListener("contextmenu", onContext);
     cv.addEventListener("dragstart", e => e.preventDefault());
+    window.addEventListener("keydown", onKey);
+    buildMemoPad();
 
     window.addEventListener("resize", () => { R.resize(); });
     window.addEventListener("orientationchange", () => setTimeout(R.resize, 220));

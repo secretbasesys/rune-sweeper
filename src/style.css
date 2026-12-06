@@ -142,7 +142,7 @@ body {
 }
 .stage-card .sc-txt { flex: 1; min-width: 0; padding-right: 74px; }
 .stage-card .sc-txt h3 { margin: 0; font-size: 18px; letter-spacing: .5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.stage-card .sc-txt .en { font-size: 9px; letter-spacing: 2px; color: var(--ink3); }
+.stage-card .sc-txt .en { font-size: 9px; letter-spacing: 1px; color: var(--ink3); }
 .stage-card .sc-txt p { margin: 3px 0 0; font-size: 11px; color: var(--ink2); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .stage-card .sc-meta { position: absolute; top: 9px; right: 10px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
 .stage-card .sc-badge { font-size: 10px; padding: 2px 7px; border-radius: 10px; background: rgba(255,247,228,.92); border: 1.5px solid var(--line); }
@@ -206,9 +206,9 @@ body {
 }
 #stageArt .sa-bg { position: absolute; inset: 0; background-size: cover; background-position: center 58%; image-rendering: pixelated; }
 #stageArt .sa-veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,246,224,0) 38%, rgba(255,240,206,.55) 74%, rgba(255,246,224,.9) 100%); }
-#stageArt .sa-info { position: absolute; left: 10px; bottom: 7px; display: flex; flex-direction: column; line-height: 1.05; }
-#stageArt .sa-info span { font-size: 9px; letter-spacing: 2px; color: #8a5c33; font-weight: 700; }
-#stageArt .sa-info b { font-size: 13px; letter-spacing: 1px; color: #4d3118; text-shadow: 0 1px 0 #fff6e0; }
+#stageArt .sa-info { position: absolute; left: 6px; bottom: 5px; display: flex; flex-direction: column; line-height: 1.08; padding: 3px 16px 4px 7px; border-radius: 9px; background: linear-gradient(90deg, rgba(255,249,234,.95) 0%, rgba(255,249,234,.86) 62%, rgba(255,249,234,0) 100%); }
+#stageArt .sa-info span { font-size: 9px; letter-spacing: 1px; color: #7c4f28; font-weight: 700; }
+#stageArt .sa-info b { font-size: 14px; letter-spacing: .5px; color: #3f2711; text-shadow: 0 1px 0 #fff6e0, 0 0 6px rgba(255,246,224,.9); }
 #stageArt .sa-boss { position: absolute; right: 8px; bottom: 6px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
 #stageArt .sa-boss img { width: 54px; height: 54px; object-fit: cover; border-radius: 10px; border: 2px solid #a9743c; box-shadow: 0 2px 0 rgba(122,79,36,.35); image-rendering: pixelated; background: #f6e6c2; }
 #stageArt .sa-boss span { font-size: 8px; color: #5c3a1e; background: rgba(255,247,228,.85); padding: 0 5px; border-radius: 8px; white-space: nowrap; }
@@ -275,6 +275,37 @@ body {
 .toast.gold { border-color: #d8a02a; background: #fff8dc; color: #7a4a00; }
 @keyframes toastIn { from { opacity: 0; transform: translateY(-6px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes toastOut { to { opacity: 0; transform: translateY(-8px); } }
+.toast.bump { animation: toastIn .18s ease-out, toastOut .3s ease-in 2.3s forwards; }
+
+/* ---------------- 메모 팔레트 ---------------- */
+#memoPad {
+  position: fixed; z-index: 55; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 62px); transform: translateX(-50%);
+  width: min(96vw, 420px); padding: 6px 8px 8px;
+  background: linear-gradient(#fffaf0, #f8e6c2);
+  border: 3px solid var(--line2); border-radius: 14px;
+  box-shadow: 0 6px 0 rgba(122, 79, 36, .3), 0 14px 30px rgba(60, 40, 10, .3);
+  animation: mpIn .16s ease-out;
+}
+@keyframes mpIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+#memoPad .mp-head { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 5px; }
+#memoPad .mp-head span { font-size: 10px; color: var(--ink3); letter-spacing: .2px; }
+#memoPad .mp-close { height: 26px; padding: 0 10px; font-size: 11px; border-radius: 8px; border: 2px solid var(--line2); background: rgba(255,255,255,.7); box-shadow: 0 2px 0 rgba(122,79,36,.25); }
+#memoPad .mp-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+#memoPad .mp-tool {
+  height: 38px; border-radius: 9px; border: 2px solid var(--line2);
+  background: linear-gradient(#fff7e0, #f1d5a2); box-shadow: 0 2px 0 #8a5c33, inset 0 1px 0 #fffdf0;
+  font-size: 16px; font-weight: 700; color: var(--ink); display: flex; align-items: center; justify-content: center;
+}
+#memoPad .mp-tool:active { transform: translateY(2px); box-shadow: 0 0 0 #8a5c33; }
+#memoPad .mp-tool.on { background: linear-gradient(#b8f0e2, #4fc0aa); border-color: #237f6f; color: #0f4a3f; box-shadow: 0 2px 0 #1c6a5c, inset 0 1px 0 #e8fff8; }
+#memoPad .mp-tool.x { color: #c03020; }
+#memoPad .mp-tool.x.on { color: #0f4a3f; }
+#memoPad .mp-tool.clear { grid-column: span 2; font-size: 13px; }
+#memoPad .mp-tool.jump { grid-column: span 6; font-size: 12px; color: #7a4a00; background: linear-gradient(#ffe9a8, #efc25a); border-color: #a9743c; }
+@media (max-width: 360px) {
+  #memoPad .mp-head span { font-size: 9px; }
+  #memoPad .mp-tool { height: 40px; font-size: 14px; }
+}
 
 /* ---------------- 모달 ---------------- */
 .modal {

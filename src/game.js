@@ -128,7 +128,7 @@ window.RS = window.RS || {};
       blessings: [], shield: 0, log: []
     };
     for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-      run.cells.push({ x, y, kind: "empty", opened: false, exposed: false, flagged: 0, brick: 0, maxBrick: 0, twinPair: -1, power: 0, monId: "", known: 0, mimicSeen: false });
+      run.cells.push({ x, y, kind: "empty", opened: false, exposed: false, flagged: 0, mark: 0, brick: 0, maxBrick: 0, twinPair: -1, power: 0, monId: "", known: 0, mimicSeen: false });
     }
 
     const sx = Math.floor(cols / 2), sy = rows - 3;
@@ -278,24 +278,33 @@ window.RS = window.RS || {};
     return power;
   }
 
-  /* 자동 펼침: 남은 위협 0인 숫자 탭 */
+  /* 자동 펼침: 남은 위협이 0인 숫자 탭 — 메모한 숫자를 합계에 넣는다 */
+  G.chordInfo = function (run, x, y) {
+    const num = G.numberAt(run, x, y);
+    let known = 0, markSum = 0, marked = 0;
+    const unknown = [];
+    neighbors(run, x, y, (n) => {
+      if (n.opened) { if (G.isThreat(n)) known += powerOf(n); return; }
+      const m = n.mark || 0;
+      if (m >= 1 && m <= 9) { markSum += m; marked++; }
+      else if (m === 10) marked++;
+      else unknown.push(n);
+    });
+    return { num, known, markSum, rem: num - known - markSum, unknown, marked };
+  };
+
   G.tryChord = function (run, x, y) {
     const events = [];
     const c = cell(run, x, y);
     if (!c.opened || c.kind !== "empty") return { ok: false, events };
     if (G.fogged(run, x, y)) return { ok: false, events };
-    const num = G.numberAt(run, x, y);
-    if (num <= 0) return { ok: false, events };
-    let known = 0, unknown = [];
-    neighbors(run, x, y, (n) => {
-      if (n.opened && G.isThreat(n)) known += powerOf(n);
-      else if (!n.opened) unknown.push(n);
-    });
-    const rem = num - known;
-    if (rem <= 0) {
+    const info = G.chordInfo(run, x, y);
+    if (info.num <= 0) return { ok: false, events };
+    if (info.rem < 0) { events.push({ type: "chordBad", x, y, over: -info.rem }); return { ok: false, events }; }
+    if (info.rem === 0 && info.unknown.length) {
       let opened = 0;
-      for (const n of unknown) {
-        if (n.flagged || n.kind === "mine") continue;
+      for (const n of info.unknown) {
+        if (n.kind === "mine") continue;   /* 지뢰는 숫자에 안 잡히므로 자동 펼침에서 건너뛴다 */
         const r = G.tryOpen(run, n.x, n.y, true);
         if (r.events) events.push(...r.events);
         opened++;
@@ -303,10 +312,13 @@ window.RS = window.RS || {};
       if (opened) { run.chords++; events.push({ type: "chord", x, y, count: opened }); return { ok: true, events }; }
       return { ok: false, events };
     }
-    if (unknown.filter(n => !n.flagged).length === 1) {
-      const n = unknown.filter(n => !n.flagged)[0];
-      n.known = rem;
-      events.push({ type: "threat", x: n.x, y: n.y, power: rem });
+    if (info.rem > 0 && info.unknown.length === 1) {
+      const n = info.unknown[0];
+      n.known = info.rem;
+      n.mark = Math.min(9, info.rem);
+      n.flagged = 1;
+      run.flags = (run.flags || 0) + 1;
+      events.push({ type: "threat", x: n.x, y: n.y, power: info.rem });
       return { ok: true, events };
     }
     events.push({ type: "shake", x, y });
@@ -458,14 +470,25 @@ window.RS = window.RS || {};
     return events;
   }
 
-  G.toggleFlag = function (run, x, y, setTo) {
+  /* 메모 표시: 0 없음 · 1~9 숫자 · 10 위험(깃발) */
+  G.setMark = function (run, x, y, mark) {
     if (run.over || run.cleared) return { ok: false };
     const c = cell(run, x, y);
     if (c.opened) return { ok: false };
-    const next = setTo != null ? setTo : ((c.flagged + 1) % 4);
-    c.flagged = next;
-    if (next) run.flags++;
-    return { ok: true, flagged: next };
+    const prev = c.mark || 0;
+    const next = (mark === 0 || (mark >= 1 && mark <= 10)) ? mark : 0;
+    c.mark = next;
+    c.flagged = next ? 1 : 0;
+    if (!prev && next) run.flags = (run.flags || 0) + 1;
+    if (next === 0) c.known = 0;
+    return { ok: true, mark: next, prev };
+  };
+
+  G.toggleFlag = function (run, x, y, setTo) {
+    const c = cell(run, x, y);
+    const cur = c.mark || 0;
+    const next = setTo != null ? setTo : (cur === 10 ? 0 : 10);
+    return G.setMark(run, x, y, next);
   };
 
   /* ================= 종료 ================= */
@@ -528,6 +551,11 @@ window.RS = window.RS || {};
     try {
       const run = JSON.parse(str);
       if (!run || !run.cells || run.v !== 1) return null;
+      /* v1.0 저장은 flagged(1~3)만 있었다 → 위험 표시로 옮긴다 */
+      for (const c of run.cells) {
+        if (c.mark == null) c.mark = c.flagged ? 10 : 0;
+        c.flagged = c.mark ? 1 : 0;
+      }
       return run;
     } catch (e) { return null; }
   };
