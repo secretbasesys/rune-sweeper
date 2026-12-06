@@ -280,6 +280,7 @@ window.RS = window.RS || {};
     } else mods.classList.add("hidden");
     $("btnMemo").classList.toggle("on", memo);
     $("btnMemo").querySelector("b").textContent = memo ? "메모 ON" : "메모";
+    $("btnMemoTop").classList.toggle("on", memo);
     $("hintLine").textContent = memo ? "칸을 눌러 깃발 1→2→3→해제" :
       (run.boss.defeated ? "승천의 문을 밟으면 유적 클리어" : "숫자 = 인접 몬스터 전투력 합");
   }
@@ -803,10 +804,12 @@ window.RS = window.RS || {};
     $("btnStageCodex").addEventListener("click", () => showCodex("ruins"));
     $("btnMenu").addEventListener("click", () => { A.play("click"); showPause(); });
     $("btnPause2").addEventListener("click", () => { A.play("click"); showPause(); });
-    $("btnMemo").addEventListener("click", () => {
+    const toggleMemo = () => {
       memo = !memo; A.play("flag"); updateHUD();
       toast(memo ? "메모 모드 — 칸을 눌러 깃발" : "메모 모드 해제");
-    });
+    };
+    $("btnMemo").addEventListener("click", toggleMemo);
+    $("btnMemoTop").addEventListener("click", toggleMemo);
     A.setMusic(!A.isMuted());
 
     const cv = $("cv");

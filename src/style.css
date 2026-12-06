@@ -73,6 +73,9 @@ body {
   box-shadow: 0 3px 0 #8a5c33, inset 0 1px 0 #fffdf0; font-size: 18px; font-weight: 700; color: var(--ink);
 }
 .icon-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #8a5c33; }
+.icon-btn.flag-btn { width: 36px; height: 36px; }
+.icon-btn.flag-btn.on { background: linear-gradient(#b8f0e2, #5ec8b4); border-color: #237f6f; box-shadow: 0 3px 0 #1c6a5c, inset 0 1px 0 #e8fff8; }
+.icon-btn.flag-btn.on .flag-ico { filter: saturate(1.4) brightness(.9); }
 
 .chip {
   display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;

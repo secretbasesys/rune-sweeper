@@ -104,6 +104,7 @@ window.RS = window.RS || {};
           }
           addRing(px, py, 10, 150, "#ffe066");
           addRing(px, py, 4, 70, "#fffbe0");
+          beams.push({ x: px, y: py, life: 0, max: 0.7, col: "#ffe066" });
           floats.push({ x: px, y: py - 26, text: "LEVEL UP", big: true, life: 0, max: 1.25, col: "#ffe066" });
           flashes.push({ t: 0, life: 0.5, col: "rgba(255,224,102,.45)" });
           shakes = Math.max(shakes, 3);
