@@ -319,7 +319,7 @@ body {
   position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; gap: 14px;
   padding: 20px; pointer-events: none; animation: bcIn .4s ease-out;
 }
-.bc-bg { position: absolute; inset: 0; background: radial-gradient(60% 60% at 50% 50%, rgba(255, 246, 214, .94), rgba(255, 226, 170, .72)), repeating-linear-gradient(45deg, rgba(210,150,70,.12) 0 8px, rgba(255,255,255,0) 8px 16px); animation: bcFlash .5s ease-out; }
+.bc-bg { position: absolute; inset: 0; background: radial-gradient(70% 70% at 50% 46%, rgba(255,251,238,.99) 0%, rgba(255,241,208,.98) 52%, rgba(243,196,120,.97) 100%), repeating-linear-gradient(45deg, rgba(190,130,60,.10) 0 10px, rgba(255,255,255,0) 10px 20px); animation: bcFlash .5s ease-out; }
 @keyframes bcFlash { from { opacity: 0; } 40% { opacity: 1; } to { opacity: 1; } }
 .bc-portrait { position: relative; width: min(38vw, 210px); aspect-ratio: 1; flex: 0 0 auto; }
 .bc-portrait img { width: 100%; height: 100%; object-fit: cover; border-radius: 14px; border: 4px solid #a9743c; box-shadow: 0 8px 0 rgba(122,79,36,.3), 0 0 40px rgba(255,200,90,.5); image-rendering: pixelated; }
@@ -327,7 +327,7 @@ body {
 @keyframes bcPulse { from { transform: scale(1); opacity: .5; } to { transform: scale(1.05); opacity: 1; } }
 .bc-info { position: relative; z-index: 2; text-align: left; max-width: 260px; }
 .bc-kicker { font-size: 11px; letter-spacing: 4px; color: #b0522a; font-weight: 700; }
-.bc-info h3 { margin: 2px 0 4px; font-size: 26px; letter-spacing: 1px; color: #5a2f10; text-shadow: 0 2px 0 #ffe9a8; }
+.bc-info h3 { margin: 2px 0 4px; font-size: 26px; letter-spacing: 1px; color: #4a2408; text-shadow: 0 2px 0 #fff2c4; }
 .bc-info p { margin: 0 0 6px; font-size: 14px; color: #a83220; font-weight: 700; }
 .bc-info span { font-size: 11px; color: #6b4a26; background: rgba(255,247,228,.9); border: 1.5px solid var(--line); padding: 2px 8px; border-radius: 10px; }
 @keyframes bcIn { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
