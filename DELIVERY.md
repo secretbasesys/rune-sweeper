@@ -4,6 +4,7 @@
 - **라이브:** https://secretbasesys.github.io/rune-sweeper/
 - **단일 HTML:** `/workspace/downloads/rune-sweeper.html`
 - **소스:** `/workspace/work/rune-sweeper/src/` · 빌드 `python3 build.py`
+- **최종 커밋:** `c60dbdf` (main)
 
 ## 이번 작
 
